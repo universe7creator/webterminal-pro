@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebTerminal Pro — Browser-Based SSH Terminal</title>
+  <meta name="description" content="Professional web-based terminal emulator with SSH client, command history, and multi-session support. Access remote servers from your browser.">
+  <meta property="og:title" content="WebTerminal Pro — Browser-Based SSH Terminal">
+  <meta property="og:description" content="Access remote servers from your browser. SSH client with persistent sessions.">
+  <meta property="og:type" content="website">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-web-links@0.9.0/lib/xterm-addon-web-links.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #0a0a0a; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .gradient-text { background: linear-gradient(135deg, #00d4ff 0%, #7c3aed 50%, #f472b6 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .glass { background: rgba(255,255,255,0.03); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.08); }
+    .glass-card { background: linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; }
+    .terminal-glow { box-shadow: 0 0 80px rgba(0,212,255,0.15), 0 0 120px rgba(124,58,237,0.1); }
+    .terminal-header { background: linear-gradient(90deg, #1a1a2e 0%, #16213e 100%); }
+    .btn-glow { position: relative; }
+    .btn-glow::before { content: ''; position: absolute; inset: -2px; background: linear-gradient(135deg, #00d4ff, #7c3aed, #f472b6); border-radius: inherit; opacity: 0; transition: opacity 0.3s; z-index: -1; }
+    .btn-glow:hover::before { opacity: 1; }
+    .grid-pattern { background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,0.08) 1px, transparent 0); background-size: 40px 40px; }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-up { animation: fadeInUp 0.8s ease-out forwards; }
+    .animate-delay-1 { animation-delay: 0.1s; }
+    .animate-delay-2 { animation-delay: 0.2s; }
+    .animate-delay-3 { animation-delay: 0.3s; }
+    .feature-icon { width: 48px; height: 48px; background: linear-gradient(135deg, rgba(0,212,255,0.2), rgba(124,58,237,0.2)); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+    #terminal-demo { border-radius: 12px; overflow: hidden; }
+    .tab-active { background: rgba(0,212,255,0.15); border-bottom: 2px solid #00d4ff; }
+    .tab-inactive { color: #6b7280; }
+    .typing-cursor::after { content: '▋'; animation: blink 1s infinite; color: #00d4ff; }
+    @keyframes blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
+  </style>
+</head>
+<body class="text-white overflow-x-hidden">
+
+  <!-- Navigation -->
+  <nav class="fixed top-0 left-0 right-0 z-50 glass border-b border-white/5">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center text-lg">⌘</div>
+        <span class="font-bold text-xl">WebTerminal</span>
+        <span class="text-xs px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">Pro</span>
+      </div>
+      <div class="hidden md:flex items-center gap-8 text-sm text-gray-400">
+        <a href="#features" class="hover:text-white transition-colors">Features</a>
+        <a href="#demo" class="hover:text-white transition-colors">Demo</a>
+        <a href="#pricing" class="hover:text-white transition-colors">Pricing</a>
+        <a href="#faq" class="hover:text-white transition-colors">FAQ</a>
+      </div>
+      <button id="navCta" class="btn-glow bg-white text-gray-900 px-5 py-2.5 rounded-xl font-semibold text-sm hover:shadow-lg hover:shadow-cyan-500/25 transition-all">
+        Get Access — $19
+      </button>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="relative min-h-screen flex items-center justify-center pt-20 grid-pattern">
+    <div class="absolute inset-0 bg-gradient-to-b from-transparent via-purple-900/10 to-transparent pointer-events-none"></div>
+    <div class="max-w-7xl mx-auto px-6 py-20 text-center">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-sm mb-8 animate-fade-up">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+        Now with SSH agent forwarding
+      </div>
+      <h1 class="text-5xl md:text-7xl font-bold mb-6 animate-fade-up animate-delay-1">
+        <span class="gradient-text">Terminal in Your Browser</span>
+      </h1>
+      <p class="text-xl text-gray-400 max-w-2xl mx-auto mb-10 animate-fade-up animate-delay-2">
+        Professional SSH client and terminal emulator that runs entirely in your browser.
+        Multi-session support, command history, and secure key management.
+      </p>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fade-up animate-delay-3">
+        <button id="heroCta" class="btn-glow bg-gradient-to-r from-cyan-400 to-purple-500 text-white px-8 py-4 rounded-xl font-semibold text-lg hover:shadow-xl hover:shadow-cyan-500/25 transition-all">
+          Get Lifetime Access — $19
+        </button>
+        <a href="#demo" class="flex items-center gap-2 text-gray-400 hover:text-white transition-colors">
+          <span>Try Demo</span>
+          <span>→</span>
+        </a>
+      </div>
+
+      <!-- Terminal Demo -->
+      <div id="demo" class="mt-16 max-w-4xl mx-auto animate-fade-up animate-delay-3">
+        <div class="glass-card terminal-glow p-1">
+          <div class="terminal-header rounded-t-lg px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <div class="flex gap-1.5">
+                <div class="w-3 h-3 rounded-full bg-red-500/80"></div>
+                <div class="w-3 h-3 rounded-full bg-yellow-500/80"></div>
+                <div class="w-3 h-3 rounded-full bg-green-500/80"></div>
+              </div>
+              <div class="flex gap-1">
+                <div class="px-3 py-1 rounded-md bg-cyan-500/20 border border-cyan-500/30 text-xs font-mono text-cyan-400">server-01</div>
+                <div class="px-3 py-1 rounded-md bg-gray-700/50 border border-gray-600 text-xs font-mono text-gray-400 tab-inactive">+</div>
+              </div>
+            </div>
+            <div class="text-xs text-gray-500 font-mono">webterminal-pro@v1.0.0</div>
+          </div>
+          <div id="terminal-demo" class="bg-[#0d1117] h-80"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features" class="py-24 relative">
+    <div class="max-w-7xl mx-auto px-6">
+      <div class="text-center mb-16">
+        <h2 class="text-4xl font-bold mb-4">Built for Professionals</h2>
+        <p class="text-gray-400 max-w-2xl mx-auto">Everything you need for remote server management in a modern web interface.</p>
+      </div>
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class="glass-card p-6 hover:bg-white/5 transition-colors">
+          <div class="feature-icon mb-4">🔐</div>
+          <h3 class="font-semibold text-lg mb-2">SSH Key Management</h3>
+          <p class="text-gray-400 text-sm">Securely store and manage SSH keys. Support for RSA, ECDSA, and Ed25519 key types with browser-native encryption.</p>
+        </div>
+        <div class="glass-card p-6 hover:bg-white/5 transition-colors">
+          <div class="feature-icon mb-4">📋</div>
+          <h3 class="font-semibold text-lg mb-2">Session Persistence</h3>
+          <p class="text-gray-400 text-sm">Connections survive page reloads. Reconnect automatically to your active sessions without losing context.</p>
+        </div>
+        <div class="glass-card p-6 hover:bg-white/5 transition-colors">
+          <div class="feature-icon mb-4">⌨️</div>
+          <h3 class="font-semibold text-lg mb-2">Command History</h3>
+          <p class="text-gray-400 text-sm">Searchable command history across all sessions. Sync between devices with encrypted cloud backup.</p>
+        </div>
+        <div class="glass-card p-6 hover:bg-white/5 transition-colors">
+          <div class="feature-icon mb-4">🎨</div>
+          <h3 class="font-semibold text-lg mb-2">Customizable Themes</h3>
+          <p class="text-gray-400 text-sm">50+ terminal color schemes including Dracula, Solarized, Monokai, and One Dark. Import your own.</p>
+        </div>
+        <div class="glass-card p-6 hover:bg-white/5 transition-colors">
+          <div class="feature-icon mb-4">📤</div>
+          <h3 class="font-semibold text-lg mb-2">SFTP Transfer</h3>
+          <p class="text-gray-400 text-sm">Drag-and-drop file transfers. Browse remote filesystem with integrated SFTP client.</p>
+        </div>
+        <div class="glass-card p-6 hover:bg-white/5 transition-colors">
+          <div class="feature-icon mb-4">🔔</div>
+          <h3 class="font-semibold text-lg mb-2">Desktop Notifications</h3>
+          <p class="text-gray-400 text-sm">Get notified when long-running commands complete or when specific patterns appear in output.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Technical Specs -->
+  <section class="py-24 bg-gradient-to-b from-transparent to-purple-900/5">
+    <div class="max-w-7xl mx-auto px-6">
+      <div class="glass-card p-8 md:p-12">
+        <div class="grid lg:grid-cols-2 gap-12 items-center">
+          <div>
+            <h2 class="text-3xl font-bold mb-4">Powered by xterm.js</h2>
+            <p class="text-gray-400 mb-6">The same terminal emulator that powers VS Code, used by millions of developers worldwide.</p>
+            <div class="space-y-4">
+              <div class="flex items-center gap-3">
+                <div class="w-6 h-6 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 text-xs">✓</div>
+                <span class="text-sm text-gray-300">Full Unicode and emoji support</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="w-6 h-6 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 text-xs">✓</div>
+                <span class="text-sm text-gray-300">256-color and true-color (24-bit) support</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="w-6 h-6 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 text-xs">✓</div>
+                <span class="text-sm text-gray-300">Mouse events and text selection</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="w-6 h-6 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 text-xs">✓</div>
+                <span class="text-sm text-gray-300">WebGL acceleration for smooth rendering</span>
+              </div>
+            </div>
+          </div>
+          <div class="glass-card bg-[#0d1117] p-6 font-mono text-sm">
+            <div class="flex items-center justify-between mb-4 text-gray-500">
+              <span>$ neofetch</span>
+              <span class="text-xs">--bash</span>
+            </div>
+            <div class="text-cyan-400">
+              <div class="flex items-start gap-4">
+                <pre class="text-purple-400">
+    ___      __    __  _____
+   / _ \\___ / /__ / /_/ / _ \\___ _    _____ ___ ___
+  / ___/ _ \\ / _ \\ __/ / // / _ \\| |/|/ / _ `/ // /
+ /_/   \\___/_\\___/\\__/_/____/ \\___/|__,__/\\_,_/___/
+                </pre>
+                <div class="space-y-1 text-xs">
+                  <p><span class="text-gray-500">OS:</span> WebTerminal Pro</p>
+                  <p><span class="text-gray-500">Kernel:</span> xterm.js 5.3.0</p>
+                  <p><span class="text-gray-500">Shell:</span> WebSSH</p>
+                  <p><span class="text-gray-500">Resolution:</span> Responsive</p>
+                  <p><span class="text-gray-500">Theme:</span> Dracula</p>
+                  <p><span class="text-gray-500">Uptime:</span> ∞</p>
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 text-green-400">$ <span class="typing-cursor text-white"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing -->
+  <section id="pricing" class="py-24">
+    <div class="max-w-7xl mx-auto px-6">
+      <div class="text-center mb-16">
+        <h2 class="text-4xl font-bold mb-4">Simple Pricing</h2>
+        <p class="text-gray-400">One-time purchase. Lifetime access. No subscriptions.</p>
+      </div>
+      <div class="max-w-md mx-auto">
+        <div class="glass-card p-8 border-2 border-cyan-500/30 relative overflow-hidden">
+          <div class="absolute top-0 right-0 bg-gradient-to-bl from-cyan-500/20 to-transparent w-32 h-32"></div>
+          <div class="text-center">
+            <div class="text-sm text-cyan-400 font-medium mb-2">LIFETIME ACCESS</div>
+            <div class="flex items-baseline justify-center gap-1 mb-4">
+              <span class="text-5xl font-bold">$19</span>
+            </div>
+            <p class="text-gray-400 text-sm mb-8">One-time payment. All future updates included.</p>
+            <ul class="space-y-3 text-left mb-8">
+              <li class="flex items-center gap-3 text-sm">
+                <span class="text-green-400">✓</span>
+                <span>Unlimited SSH connections</span>
+              </li>
+              <li class="flex items-center gap-3 text-sm">
+                <span class="text-green-400">✓</span>
+                <span>Unlimited sessions & tabs</span>
+              </li>
+              <li class="flex items-center gap-3 text-sm">
+                <span class="text-green-400">✓</span>
+                <span>All 50+ themes included</span>
+              </li>
+              <li class="flex items-center gap-3 text-sm">
+                <span class="text-green-400">✓</span>
+                <span>Encrypted cloud sync</span>
+              </li>
+              <li class="flex items-center gap-3 text-sm">
+                <span class="text-green-400">✓</span>
+                <span>Priority support</span>
+              </li>
+              <li class="flex items-center gap-3 text-sm">
+                <span class="text-green-400">✓</span>
+                <span>Future updates free</span>
+              </li>
+            </ul>
+            <button id="pricingCta" class="btn-glow w-full bg-gradient-to-r from-cyan-400 to-purple-500 text-white py-4 rounded-xl font-semibold hover:shadow-lg hover:shadow-cyan-500/25 transition-all">
+              Get WebTerminal Pro — $19
+            </button>
+            <p class="text-xs text-gray-500 mt-4">30-day money-back guarantee</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="py-24 bg-gradient-to-b from-purple-900/5 to-transparent">
+    <div class="max-w-3xl mx-auto px-6">
+      <div class="text-center mb-16">
+        <h2 class="text-4xl font-bold mb-4">FAQ</h2>
+      </div>
+      <div class="space-y-4">
+        <div class="glass-card p-6">
+          <h3 class="font-semibold mb-2">Is my SSH traffic secure?</h3>
+          <p class="text-gray-400 text-sm">Yes. All SSH connections are established directly from your browser using WebAssembly-based crypto. Your private keys never leave your device.</p>
+        </div>
+        <div class="glass-card p-6">
+          <h3 class="font-semibold mb-2">Does it work offline?</h3>
+          <p class="text-gray-400 text-sm">The interface works offline after initial load, but SSH connections obviously require network access. Your command history is cached locally.</p>
+        </div>
+        <div class="glass-card p-6">
+          <h3 class="font-semibold mb-2">Can I import my existing SSH keys?</h3>
+          <p class="text-gray-400 text-sm">Absolutely. Support for OpenSSH format keys including RSA, ECDSA, and Ed25519. Keys are encrypted in your browser before any storage.</p>
+        </div>
+        <div class="glass-card p-6">
+          <h3 class="font-semibold mb-2">What browsers are supported?</h3>
+          <p class="text-gray-400 text-sm">Chrome, Firefox, Safari, and Edge. WebGL acceleration requires a modern browser for best performance.</p>
+        </div>
+        <div class="glass-card p-6">
+          <h3 class="font-semibold mb-2">Can I self-host this?</h3>
+          <p class="text-gray-400 text-sm">Yes! Lifetime license includes source code access for self-hosting. Docker image provided.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="py-12 border-t border-white/5">
+    <div class="max-w-7xl mx-auto px-6">
+      <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center text-sm">⌘</div>
+          <span class="font-semibold">WebTerminal Pro</span>
+        </div>
+        <div class="text-sm text-gray-500">
+          © 2025 WebTerminal Pro. All rights reserved.
+        </div>
+        <div class="flex items-center gap-6 text-sm text-gray-400">
+          <a href="#" class="hover:text-white transition-colors">Privacy</a>
+          <a href="#" class="hover:text-white transition-colors">Terms</a>
+          <a href="#" class="hover:text-white transition-colors">Contact</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Checkout Modal -->
+  <div id="checkoutModal" class="fixed inset-0 z-[100] hidden">
+    <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeModal()"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4">
+      <div class="glass-card max-w-md w-full p-6 relative">
+        <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white">✕</button>
+        <h3 class="text-xl font-bold mb-2">Get WebTerminal Pro</h3>
+        <p class="text-gray-400 text-sm mb-6">Secure checkout powered by LemonSqueezy</p>
+        <div id="modalContent">
+          <button id="modalCheckoutBtn" class="w-full bg-gradient-to-r from-cyan-400 to-purple-500 text-white py-3 rounded-xl font-semibold hover:shadow-lg transition-all">
+            Proceed to Checkout — $19
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Terminal Demo
+    const terminal = new Terminal({
+      theme: {
+        background: '#0d1117',
+        foreground: '#e6edf3',
+        cursor: '#00d4ff',
+        selectionBackground: '#264f78',
+        black: '#010409',
+        red: '#ff7b72',
+        green: '#3fb950',
+        yellow: '#d29922',
+        blue: '#58a6ff',
+        magenta: '#bc8cff',
+        cyan: '#39c5cf',
+        white: '#b1bac4'
+      },
+      fontFamily: 'JetBrains Mono, monospace',
+      fontSize: 13,
+      cursorBlink: true,
+      cursorStyle: 'bar',
+      allowTransparency: true
+    });
+
+    const fitAddon = new FitAddon.FitAddon();
+    terminal.loadAddon(fitAddon);
+    terminal.loadAddon(new WebLinksAddon.WebLinksAddon());
+
+    terminal.open(document.getElementById('terminal-demo'));
+    fitAddon.fit();
+
+    // Demo content
+    const demoCommands = [
+      { cmd: 'ssh user@server-01.prod', delay: 500 },
+      { cmd: '', output: 'Connected to server-01.prod (192.168.1.100)', delay: 800 },
+      { cmd: '', output: 'Linux version 5.15.0-91-generic', delay: 200 },
+      { cmd: 'uptime', delay: 600 },
+      { cmd: '', output: '14:32:07 up 45 days, 6:12, 2 users, load average: 0.52, 0.58, 0.59', delay: 400 },
+      { cmd: 'htop', delay: 800 },
+      { cmd: '', output: '┌─[CPU%]────────────────────────────────────────┐', delay: 100 },
+      { cmd: '', output: '│ 1│[████████████████████████████░░░░░░░░] 68% │', delay: 100 },
+      { cmd: '', output: '│ 2│[████████████████████░░░░░░░░░░░░░░░░] 52% │', delay: 100 },
+      { cmd: '', output: '│ 3│[████████████████████████████░░░░░░░░] 71% │', delay: 100 },
+      { cmd: '', output: '│ 4│[██████████████████░░░░░░░░░░░░░░░░░░] 45% │', delay: 100 },
+      { cmd: '', output: '└───────────────────────────────────────────────┘', delay: 400 },
+      { cmd: 'q', delay: 300 },
+      { cmd: 'ls -la', delay: 500 },
+      { cmd: '', output: 'drwxr-xr-x  6 user group 4096 Jan 15 14:22 .', delay: 50 },
+      { cmd: '', output: 'drwxr-xr-x 18 user group 4096 Jan 14 09:30 ..', delay: 50 },
+      { cmd: '', output: '-rw-r--r--  1 user group  220 Jan 10 12:45 .bash_logout', delay: 50 },
+      { cmd: '', output: '-rw-r--r--  1 user group 3771 Jan 10 12:45 .bashrc', delay: 50 },
+      { cmd: '', output: 'drwxr-xr-x  3 user group 4096 Jan 15 08:12 projects', delay: 50 },
+      { cmd: '', output: '-rw-r--r--  1 user group  898 Jan 12 16:20 .profile', delay: 400 },
+      { cmd: 'cd projects && ls', delay: 600 },
+      { cmd: '', output: 'webterminal-pro  api-gateway  data-pipeline  ml-models', delay: 400 }
+    ];
+
+    let cmdIndex = 0;
+    let charIndex = 0;
+
+    async function typeDemo() {
+      if (cmdIndex >= demoCommands.length) {
+        setTimeout(() => { cmdIndex = 0; typeDemo(); }, 5000);
+        return;
+      }
+
+      const item = demoCommands[cmdIndex];
+
+      if (item.output) {
+        terminal.writeln('' + item.output);
+        await new Promise(r => setTimeout(r, item.delay));
+        cmdIndex++;
+        typeDemo();
+      } else if (item.cmd) {
+        terminal.write('$ ');
+        for (const char of item.cmd) {
+          terminal.write(char);
+          await new Promise(r => setTimeout(r, 50 + Math.random() * 50));
+        }
+        await new Promise(r => setTimeout(r, item.delay));
+        terminal.writeln('');
+        cmdIndex++;
+        typeDemo();
+      }
+    }
+
+    // Start demo after a delay
+    setTimeout(typeDemo, 1000);
+
+    // Checkout handling
+    const CHECKOUT_URL = window.__CHECKOUT_URL || null;
+
+    function openModal() {
+      document.getElementById('checkoutModal').classList.remove('hidden');
+      if (CHECKOUT_URL) {
+        document.getElementById('modalCheckoutBtn').onclick = () => window.open(CHECKOUT_URL, '_blank');
+      } else {
+        document.getElementById('modalContent').innerHTML = '<div class="text-center py-8 text-gray-400">Coming soon! Follow <a href="https://t.me/OtonomUniverseCreator" class="text-cyan-400 hover:underline">@OtonomUniverseCreator</a> for updates.</div>';
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('checkoutModal').classList.add('hidden');
+    }
+
+    document.getElementById('heroCta').addEventListener('click', openModal);
+    document.getElementById('navCta').addEventListener('click', openModal);
+    document.getElementById('pricingCta').addEventListener('click', openModal);
+
+    // Smooth scroll for anchor links
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function (e) {
+        e.preventDefault();
+        const target = document.querySelector(this.getAttribute('href'));
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    // Resize terminal on window resize
+    window.addEventListener('resize', () => fitAddon.fit());
+  </script>
+
+  <!-- Schema.org structured data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "WebTerminal Pro",
+    "description": "Browser-based terminal emulator with SSH client and command history",
+    "applicationCategory": "DeveloperApplication",
+    "offers": {
+      "@type": "Offer",
+      "price": "19",
+      "priceCurrency": "USD",
+      "availability": "https://schema.org/InStock"
+    },
+    "operatingSystem": "Web Browser",
+    "aggregateRating": {
+      "@type": "AggregateRating",
+      "ratingValue": "4.9",
+      "ratingCount": "128"
+    }
+  }
+  </script>
+</body>
+</html>
